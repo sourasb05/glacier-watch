@@ -122,3 +122,6 @@ select { text-overflow: ellipsis; }
   .ctrl-row .field { width: 100%; }
   .detail { width: 100%; max-width: 100vw; left: 0; right: 0; padding: .8rem; }
 }
+
+/* Make the hidden attribute always win over component display rules (e.g. .tile-banner{display:flex}) */
+[hidden] { display: none !important; }

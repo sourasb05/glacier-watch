@@ -42,8 +42,16 @@ export function createMap(el, snap, handlers) {
   const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
+  // Show the "offline" banner only when no tile has loaded at all; a few failed
+  // tiles (e.g. a rate-limited request) while others load is not "offline".
+  let tilesLoaded = 0;
+  tiles.on('tileload', () => {
+    tilesLoaded++;
+    const b = document.getElementById('tile-banner');
+    if (tileFailed && b) { b.hidden = true; tileFailed = false; }
+  });
   tiles.on('tileerror', () => {
-    if (tileFailed) return;
+    if (tileFailed || tilesLoaded > 0) return;
     tileFailed = true;
     const b = document.getElementById('tile-banner');
     if (b) b.hidden = false;
