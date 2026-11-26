@@ -1,0 +1,8 @@
+services:
+  glacier-watch:
+    build: .
+    image: glacier-watch:latest
+    container_name: glacier-watch
+    ports:
+      - "127.0.0.1:8787:8787"   # local machine only
+    restart: unless-stopped

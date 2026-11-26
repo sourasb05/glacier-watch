@@ -1,0 +1,8 @@
+node_modules
+logs
+research
+tests
+*.md
+.git
+Dockerfile
+.dockerignore

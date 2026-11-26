@@ -1,0 +1,17 @@
+{
+  "name": "glacier-watch",
+  "version": "1.0.0",
+  "description": "Iceland glacier change explorer (Icelandic Met Office data, CC BY 4.0)",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "fetch-data": "node scripts/fetch-data.mjs",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "chart.js": "4.4.1",
+    "leaflet": "1.9.4"
+  }
+}

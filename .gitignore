@@ -1,0 +1,23 @@
+# Dependencies (reinstall with `npm install`)
+node_modules/
+
+# Runtime logs and PID files
+logs/
+*.log
+*.pid
+
+# Environment / secrets
+.env
+.env.*
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary snapshot files written during atomic refresh
+data/*.tmp-*
+
+# Research sample with names of real people (glacier observers); not used by the app
+research/terminus_observers_*.json

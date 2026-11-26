@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glacier Watch - Iceland glacier change</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 28 12 8l6 10 4-6 8 16z' fill='%231e88e5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="fatal" class="fatal" hidden role="alert"></div>
+
+<header class="app-header">
+  <div class="titles">
+    <h1>Glacier Watch</h1>
+    <p class="subtitle">How Iceland's glaciers have changed since ~1890 (Icelandic Met Office data)</p>
+  </div>
+  <div class="header-right">
+    <span id="snapshot-date" class="snapshot-date">Snapshot: loading...</span>
+    <button id="refresh-btn" type="button" class="btn"><span class="spinner" hidden></span><span class="label">Refresh data</span></button>
+  </div>
+</header>
+
+<section class="timeline" aria-label="Timeline controls">
+  <div class="tl-row">
+    <label class="field">Start <input type="date" id="start-date"></label>
+    <label class="field">End <input type="date" id="end-date"></label>
+    <button id="apply-btn" type="button" class="btn primary">Apply</button>
+    <span class="presets">
+      <button type="button" class="btn small" data-preset="all" id="preset-all">All (1890&ndash;today)</button>
+      <button type="button" class="btn small" data-preset="2000">Since 2000</button>
+      <button type="button" class="btn small" data-preset="10">Last 10 years</button>
+    </span>
+  </div>
+  <div id="range-messages" class="range-messages" aria-live="polite"></div>
+  <div class="tl-row slider-row">
+    <button id="play-btn" type="button" class="btn primary play">Play</button>
+    <label class="field">Speed
+      <select id="speed-select"><option value="500">0.5&times;</option><option value="250" selected>1&times;</option><option value="125">2&times;</option></select>
+    </label>
+    <div class="frame-box">
+      <div id="frame-year" class="frame-year">----</div>
+      <div id="frame-sub" class="frame-sub">Observed this year: - glaciers</div>
+    </div>
+    <input type="range" id="year-slider" min="1890" max="2026" step="1" value="2026" aria-label="Year">
+    <label class="check"><input type="checkbox" id="proj-toggle"> Extend into the future (projection)</label>
+  </div>
+  <div id="stale-banner" class="banner" hidden></div>
+</section>
+
+<main class="layout">
+  <div class="map-col">
+    <div class="map-wrap">
+      <div id="map" aria-label="Map of Icelandic glaciers"></div>
+      <div id="proj-badge" class="proj-badge" hidden>PROJECTION</div>
+      <div id="tile-banner" class="tile-banner" hidden><span>Basemap tiles unavailable (offline?). Glacier data is still shown.</span><button type="button" id="tile-banner-close" aria-label="Dismiss">&times;</button></div>
+    </div>
+  </div>
+  <div class="side-col">
+    <section class="card" id="kpi-card"><div id="kpis" class="kpis"></div></section>
+    <section class="card" id="analysis-card">
+      <h2>What changed in this period</h2>
+      <div id="analysis-total"></div>
+      <h3>Glacier ranking</h3>
+      <div class="rank-controls">
+        <label class="check"><input type="checkbox" id="rank-min" checked> Only glaciers &ge; 1 km&sup2;</label>
+        <input type="search" id="rank-search" placeholder="Search name or id" aria-label="Search glaciers">
+      </div>
+      <p id="rank-header" class="muted"></p>
+      <div class="table-scroll"><table id="rank-table" class="data"></table></div>
+      <button type="button" id="rank-more" class="btn small">Show all</button>
+      <h3>Fastest-retreating fronts</h3>
+      <p id="term-header" class="muted"></p>
+      <div class="table-scroll"><table id="term-table" class="data"></table></div>
+      <h3>Mass balance summary</h3>
+      <div class="table-scroll"><table id="mb-table" class="data"></table></div>
+    </section>
+  </div>
+</main>
+
+<section class="grid">
+  <section class="card" id="card-total">
+    <h2>Total glacier area</h2>
+    <div class="chart-wrap"><canvas id="c-total"></canvas><div class="empty" hidden>No data in the selected range</div></div>
+    <p class="note" id="total-note"></p>
+  </section>
+  <section class="card" id="card-loss">
+    <h2>Loss rate by period</h2>
+    <div class="chart-wrap"><canvas id="c-loss"></canvas><div class="empty" hidden>No data in the selected range</div></div>
+    <p class="note" id="loss-note"></p>
+  </section>
+  <section class="card" id="card-mb">
+    <h2>Mass balance</h2>
+    <div class="ctrl-row">
+      <label class="field">Ice cap <select id="mb-select"></select></label>
+      <label class="check" id="ela-wrap" hidden><input type="checkbox" id="ela-toggle"> Show ELA</label>
+    </div>
+    <div class="chart-wrap"><canvas id="c-mb"></canvas><div class="empty" hidden>No data in the selected range</div></div>
+    <p class="note">Units assumed: m w.e. (metres water equivalent, IMO/WGMS convention); ELA in m a.s.l. The API does not document units.</p>
+  </section>
+  <section class="card" id="card-terminus">
+    <h2>Terminus (glacier front) variation</h2>
+    <div class="ctrl-row"><label class="field">Site <select id="term-select"></select></label></div>
+    <div class="chart-wrap"><canvas id="c-term"></canvas><div class="empty" hidden>No data in the selected range</div></div>
+    <p class="note">Units assumed: metres (+ advance, &minus; retreat). Multi-year intervals are plotted at the end year.</p>
+    <details id="term-expl"><summary>About this group of glaciers</summary><p id="term-expl-text"></p></details>
+    <h3>Advancing vs retreating sites per year (1-year intervals only)</h3>
+    <div class="chart-wrap short"><canvas id="c-adv"></canvas><div class="empty" hidden>No data in the selected range</div></div>
+    <p class="note" id="term-legend-note"></p>
+  </section>
+  <section class="card" id="card-stakes">
+    <h2>Stake measurements</h2>
+    <div class="ctrl-row"><label class="field">Stake <select id="stake-select"></select></label><span id="stake-info" class="muted"></span></div>
+    <div class="chart-wrap"><canvas id="c-stake"></canvas><div class="empty" hidden>No data in the selected range</div></div>
+    <p class="note">Stake list discovered by probing; may be incomplete. Units assumed: m w.e.</p>
+  </section>
+  <section class="card" id="card-pred">
+    <h2>Where is this heading? (naive projection)</h2>
+    <p class="disclaimer" id="pred-disclaimer"></p>
+    <div class="ctrl-row">
+      <label class="field">Fit window start
+        <select id="pred-fit"><option value="1890">1890</option><option value="1945">1945</option><option value="1990">1990</option><option value="2000" selected>2000</option><option value="range">Range start</option></select></label>
+      <label class="field">Horizon
+        <select id="pred-horizon"><option value="2050" selected>2050</option><option value="2075">2075</option><option value="2100">2100</option></select></label>
+      <label class="field">Model
+        <select id="pred-model"><option value="linear">Linear</option><option value="exp">Exponential</option><option value="both" selected>Both</option></select></label>
+    </div>
+    <div class="badge-line"><span class="badge proj">STATISTICAL EXTRAPOLATION</span></div>
+    <div class="chart-wrap tall"><canvas id="c-pred"></canvas><div class="empty" hidden>Not enough observations</div></div>
+    <div id="pred-text" class="pred-text"></div>
+    <h3>Mass balance projection (linear trend of annual balance)</h3>
+    <ul id="pred-mb" class="plain"></ul>
+  </section>
+</section>
+
+<section class="card caveats" id="caveats">
+  <h2>Caveats &amp; sources</h2>
+  <ul id="caveat-list"></ul>
+  <p>Data: <a href="https://api.vedur.is/glaciers/" target="_blank" rel="noopener">Icelandic Met Office glacier API</a>, licensed
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Snapshot generated <span id="caveat-generated"></span>.</p>
+  <details><summary>Snapshot warnings <span id="warn-badge" class="badge">0</span></summary><ul id="warn-list"></ul></details>
+</section>
+
+<footer class="footer" id="footer">
+  <span>Glacier data &copy; <a href="https://www.vedur.is" target="_blank" rel="noopener">Icelandic Met Office (Ve&eth;urstofa &Iacute;slands)</a>,
+  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+  &middot; Snapshot <span id="footer-generated">-</span> &middot; Basemap &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></span>
+</footer>
+
+<aside id="detail" class="detail" hidden aria-label="Glacier detail">
+  <button type="button" id="detail-close" class="close" aria-label="Close">&times;</button>
+  <div id="detail-body"></div>
+</aside>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/vendor/chart.js/chart.umd.js"></script>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
